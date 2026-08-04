@@ -1,110 +1,122 @@
-# ReRound: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization
-
 <p align="center">
-<a href="">
-  <img src="https://img.shields.io/static/v1?label=Paper&message=Link&color=red" height="20.5">
-</a>
 
-<a href="https://www.python.org/downloads/">
-  <img src="https://img.shields.io/static/v1?label=Python&message=Download&color=blue" height="20.5">
+<a href="YOUR_ARXIV_LINK">
+  <img src="https://img.shields.io/static/v1?label=Paper&message=arXiv&color=B31B1B" height="21">
 </a>
 
 <a href="https://www.apache.org/licenses/LICENSE-2.0">
-  <img src="https://img.shields.io/badge/License-Apache_2.0-F15A29.svg" height="20.5">
+  <img src="https://img.shields.io/badge/License-Apache_2.0-007EC6.svg" height="21">
+</a>
+
+<a href="https://www.python.org/downloads/">
+  <img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" height="21">
+</a>
+
+<a href="https://pytorch.org/">
+  <img src="https://img.shields.io/badge/PyTorch-2.5.1-EE4C2C?logo=pytorch&logoColor=white" height="21">
 </a>
 
 <a href="https://developer.nvidia.com/cuda-zone">
-  <img src="https://img.shields.io/static/v1?label=NVIDIA&message=CUDA%20GPU&color=brightgreen" height="20.5">
+  <img src="https://img.shields.io/badge/CUDA-12.4-76B900?logo=nvidia&logoColor=white" height="21">
 </a>
+
 </p>
 
-# ReRound
+<table>
+<tr>
+<td width="145" align="center">
+  <img src="assets/reround_logo.png" width="120" alt="ReRound logo">
+</td>
+<td>
+  <h1>ReRound: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization</h1>
+</td>
+</tr>
+</table>
 
-<p align="center">
-  <strong>Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization</strong>
-</p>
+> ⚡ **Calibration-free and data-free LLM quantization.**  
+> ReRound improves low-bit weight quantization without requiring calibration samples.
 
-<p align="center">
-  Paper badges here
-</p>
+> 🧭 **Resolve uncertain rounding decisions.**  
+> Instead of making every rounding decision independently, ReRound revisits ambiguous weights near rounding midpoints using a learned weight prior.
 
-<p align="center">
-  <a href="#-overview">Overview</a> •
-  <a href="#-environment-setup">Setup</a> •
-  <a href="#-weight-recovery">Weight Recovery</a> •
-  <a href="#-reround-quantization-and-evaluation">Evaluation</a> •
-  <a href="#-citation">Citation</a>
-</p>
+> 🌫️ **Reconstruct before rounding.**  
+> A conditional diffusion model reconstructs high-precision weight proposals, which guide rounding while preserving the global spectral structure of each weight matrix.
 
-###### tags: `large language models`, `post-training quantization`, `calibration-free quantization`, `diffusion prior`, `weight-only quantization`
+---
 
-This repo is the official implementation of "**ReRound: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization.**"
+## News
 
-**TL;DR**: ReRound uses reconstructed weights from a learned diffusion prior to guide uncertain rounding decisions, improving low-bit LLM quantization without calibration data.
+🆕 **ReRound code is now available!**
 
-## Environment Setup
+> The repository includes diffusion-based weight recovery, ReRound quantization, and evaluation scripts for 3-bit and 4-bit weight-only quantization.
 
-Create and activate a Conda environment:
+---
+
+# 🚀 Welcome to the official ReRound repository!
+
+This repository is the official implementation of:
+
+**“ReRound: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization.”**
+
+**TL;DR:** ReRound uses reconstructed weights from a learned diffusion prior to guide ambiguous rounding decisions, improving low-bit LLM quantization without calibration data.
+
+---
+
+## 🛠️ Environment Setup
+
+ReRound was tested with the following environment:
+
+<table>
+<tr>
+<td width="30">
+  <img src="https://cdn.simpleicons.org/ubuntu/E95420" width="20" alt="Ubuntu">
+</td>
+<td width="180"><strong>Operating System</strong></td>
+<td>Ubuntu 22.04.3 LTS</td>
+</tr>
+
+<tr>
+<td>
+  <img src="https://cdn.simpleicons.org/python/3776AB" width="20" alt="Python">
+</td>
+<td><strong>Python</strong></td>
+<td>3.11</td>
+</tr>
+
+<tr>
+<td>
+  <img src="https://cdn.simpleicons.org/pytorch/EE4C2C" width="20" alt="PyTorch">
+</td>
+<td><strong>PyTorch</strong></td>
+<td>2.5.1</td>
+</tr>
+
+<tr>
+<td>
+  <img src="https://cdn.simpleicons.org/nvidia/76B900" width="20" alt="CUDA">
+</td>
+<td><strong>CUDA</strong></td>
+<td>12.4</td>
+</tr>
+
+<tr>
+<td>
+  <img src="https://api.iconify.design/mdi:memory.svg" width="20" alt="Memory">
+</td>
+<td><strong>RAM</strong></td>
+<td>128 GB</td>
+</tr>
+</table>
+
+### ✅ Tested GPUs
+
+- NVIDIA GeForce RTX 4090
+- NVIDIA GeForce RTX 3090
+
+> ReRound has been tested on the GPUs listed above. Other CUDA-compatible NVIDIA GPUs may also work with sufficient GPU memory.
+
+### Create the Conda Environment
 
 ```bash
 conda create -n ReRound python=3.11 -y
 conda activate ReRound
-```
-
-Install PyTorch with CUDA 12.4:
-
-```bash
-pip install torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu124
-```
-
-Install the remaining dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-## Weight Recovery
-
-Move to the weight-recovery directory:
-
-```bash
-cd weight_recon
-```
-
-Run diffusion training and inference:
-
-```bash
-bash scripts/ft_llm_weight_recovery.sh
-```
-
-This script trains the diffusion model and runs inference to reconstruct the full-precision weights.
-
-## ReRound Quantization and Evaluation
-
-Move to the ReRound PTQ directory:
-
-```bash
-cd ../reround_ptq
-```
-
-Create the recovered-checkpoint directory if it does not already exist:
-
-```bash
-mkdir -p checkpoints/recovered
-```
-
-Create a symbolic link to the recovered OLMo-2-1B weights:
-
-```bash
-ln -sr \
-  ../weight_recon/logs/cond_weight_recons/olmo2_1b/low2b_cond2b_targetfp32/eval/OLMo-2-0425-1B_recovered_state_dict.pt \
-  checkpoints/recovered/olmo2_1b_recovered_state_dict.pt
-```
-
-Run ReRound with 4-bit and 3-bit weight quantization:
-
-```bash
-bash scripts/reround_w3w4.sh olmo2_1b
-```
-
-That’s all! Hope you enjoy exploring ReRound!
