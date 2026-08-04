@@ -1,4 +1,28 @@
-# ReRound
+# ReRound: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization
+
+<p align="center">
+<a href="">
+  <img src="https://img.shields.io/static/v1?label=Paper&message=Link&color=red" height="20.5">
+</a>
+
+<a href="https://www.python.org/downloads/">
+  <img src="https://img.shields.io/static/v1?label=Python&message=Download&color=blue" height="20.5">
+</a>
+
+<a href="https://www.apache.org/licenses/LICENSE-2.0">
+  <img src="https://img.shields.io/badge/License-Apache_2.0-F15A29.svg" height="20.5">
+</a>
+
+<a href="https://developer.nvidia.com/cuda-zone">
+  <img src="https://img.shields.io/static/v1?label=NVIDIA&message=CUDA%20GPU&color=brightgreen" height="20.5">
+</a>
+</p>
+
+###### tags: `large language models`, `post-training quantization`, `calibration-free quantization`, `diffusion prior`, `weight-only quantization`
+
+This repo is the official implementation of "**ReRound: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization.**"
+
+**TL;DR**: ReRound uses reconstructed weights from a learned diffusion prior to guide uncertain rounding decisions, improving low-bit LLM quantization without calibration data.
 
 ## Environment Setup
 
