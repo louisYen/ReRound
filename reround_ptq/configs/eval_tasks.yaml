@@ -1,0 +1,38 @@
+tasks:
+  winogrande:
+    lm_eval_task: winogrande
+    num_fewshot: 0
+    eval_type: scoring
+    primary_metric: acc
+    group: [all]
+
+  piqa:
+    lm_eval_task: piqa
+    num_fewshot: 0
+    eval_type: scoring
+    primary_metric: acc_norm
+    group: [all]
+
+  boolq:
+    lm_eval_task: boolq
+    num_fewshot: 0
+    eval_type: scoring
+    primary_metric: acc
+    group: [all]
+
+  siqa:
+    lm_eval_task: social_iqa
+    num_fewshot: 0
+    eval_type: scoring
+    primary_metric: acc
+    group: [all]
+
+groups:
+  quick:
+    - winogrande
+
+  all:
+    - winogrande
+    - piqa
+    - boolq
+    - siqa

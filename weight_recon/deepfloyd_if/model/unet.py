@@ -1,0 +1,1052 @@
+# -*- coding: utf-8 -*-
+import os
+import math
+from abc import abstractmethod
+
+import torch
+import numpy as np
+import torch.nn as nn
+import torch.nn.functional as F
+# from torch.nn.attention import SDPBackend, sdpa_kernel
+from .nn import (
+    avg_pool_nd, conv_nd, linear,
+    normalization, timestep_embedding,
+    zero_module, get_activation, AttentionPooling)
+
+from torch import Tensor
+from typing import List, Optional
+
+from rich.console import Console
+from rich.text import Text
+import inspect
+from pathlib import Path
+
+console = Console()
+
+def _short_path(path: Path, parents: int = 3) -> str:
+    """
+    Return last `parents` folders + filename.
+    """
+    parts = path.parts
+    return "/".join(parts[-(parents + 1):])
+
+def rich_info(msg: str, parents: int = 2):
+    frame = inspect.currentframe().f_back
+
+    file_path = Path(frame.f_code.co_filename)
+
+    # show parent folder + file
+    file_str = _short_path(file_path, parents)
+
+    # detect class name if available
+    if "self" in frame.f_locals:
+        cls_name = frame.f_locals["self"].__class__.__name__
+    else:
+        cls_name = frame.f_code.co_name
+
+    text = Text()
+    text.append("⚙ ", style="bold green")
+    text.append("[INIT] ", style="bold blue")
+    text.append(file_str, style="green")
+    text.append("::", style="white")
+    text.append(cls_name, style="bold green")
+    text.append(" → ", style="white")
+    text.append(msg, style="bold")
+
+    console.print(text)
+
+class TimestepBlock(nn.Module):
+    """
+    Any module where forward() takes timestep embeddings as a second argument.
+    """
+
+    @abstractmethod
+    def forward(self, x, emb):
+        """
+        Apply the module to `x` given `emb` timestep embeddings.
+        """
+
+
+class TimestepEmbedSequential(nn.Sequential, TimestepBlock):
+    """
+    A sequential module that passes timestep embeddings to the children that
+    support it as an extra input.
+    """
+
+    def forward(self, x, emb, encoder_out=None):
+        for layer in self:
+            if isinstance(layer, TimestepBlock):
+                x = layer(x, emb)
+            elif isinstance(layer, AttentionBlock):
+                x = layer(x, encoder_out)
+            else:
+                x = layer(x)
+        return x
+
+
+class Upsample(nn.Module):
+    """
+    An upsampling layer with an optional convolution.
+    :param channels: channels in the inputs and outputs.
+    :param use_conv: a bool determining a convolution is applied.
+    :param dims: determines the signal is 1D, 2D, or 3D. If 3D, then
+                 upsampling occurs in the inner-two dimensions.
+    """
+
+    def __init__(self, channels, use_conv, dims=2, out_channels=None, dtype=None):
+        super().__init__()
+        self.channels = channels
+        self.out_channels = out_channels or channels
+        self.use_conv = use_conv
+        self.dims = dims
+        self.dtype = dtype
+        if use_conv:
+            self.conv = conv_nd(dims, self.channels, self.out_channels, 3, padding=1, dtype=self.dtype)
+
+    def forward(self, x):
+        assert x.shape[1] == self.channels
+        if self.dims == 3:
+            x = F.interpolate(x, (x.shape[2], x.shape[3] * 2, x.shape[4] * 2), mode='nearest')
+        else:
+            if self.dtype == torch.bfloat16:
+                x = x.type(torch.float32 if x.device.type == 'cpu' else torch.float16)
+            x = F.interpolate(x, scale_factor=2, mode='nearest')
+            if self.dtype == torch.bfloat16:
+                x = x.type(torch.bfloat16)
+        if self.use_conv:
+            x = self.conv(x)
+        return x
+
+
+class Downsample(nn.Module):
+    """
+    A downsampling layer with an optional convolution.
+    :param channels: channels in the inputs and outputs.
+    :param use_conv: a bool determining a convolution is applied.
+    :param dims: determines the signal is 1D, 2D, or 3D. If 3D, then
+                 downsampling occurs in the inner-two dimensions.
+    """
+
+    def __init__(self, channels, use_conv, dims=2, out_channels=None, dtype=None):
+        super().__init__()
+        self.channels = channels
+        self.out_channels = out_channels or channels
+        self.use_conv = use_conv
+        self.dims = dims
+        self.dtype = dtype
+        stride = 2 if dims != 3 else (1, 2, 2)
+        if use_conv:
+            self.op = conv_nd(dims, self.channels, self.out_channels, 3, stride=stride, padding=1, dtype=self.dtype)
+        else:
+            assert self.channels == self.out_channels
+            self.op = avg_pool_nd(dims, kernel_size=stride, stride=stride)
+
+    def forward(self, x):
+        assert x.shape[1] == self.channels
+        return self.op(x)
+
+
+class ResBlock(TimestepBlock):
+    """
+    A residual block that can optionally change the number of channels.
+    :param channels: the number of input channels.
+    :param emb_channels: the number of timestep embedding channels.
+    :param dropout: the rate of dropout.
+    :param out_channels: specified, the number of out channels.
+    :param use_conv: True and out_channels is specified, use a spatial
+        convolution instead of a smaller 1x1 convolution to change the
+        channels in the skip connection.
+    :param dims: determines the signal is 1D, 2D, or 3D.
+    :param up: True, use this block for upsampling.
+    :param down: True, use this block for downsampling.
+    """
+
+    def __init__(
+            self,
+            channels,
+            emb_channels,
+            dropout,
+            activation,
+            out_channels=None,
+            use_conv=False,
+            use_scale_shift_norm=False,
+            dims=2,
+            up=False,
+            down=False,
+            dtype=None,
+            efficient_activation=False,
+            scale_skip_connection=False,
+    ):
+        super().__init__()
+        self.dtype = dtype
+        self.channels = channels
+        self.emb_channels = emb_channels
+        self.dropout = dropout
+        self.out_channels = out_channels or channels
+        self.use_conv = use_conv
+        self.use_scale_shift_norm = use_scale_shift_norm
+        self.efficient_activation = efficient_activation
+        self.scale_skip_connection = scale_skip_connection
+
+        self.in_layers = nn.Sequential(
+            normalization(channels, dtype=self.dtype),
+            get_activation(activation),
+            conv_nd(dims, channels, self.out_channels, 3, padding=1, dtype=self.dtype),
+        )
+
+        self.updown = up or down
+
+        if up:
+            self.h_upd = Upsample(channels, False, dims, dtype=self.dtype)
+            self.x_upd = Upsample(channels, False, dims, dtype=self.dtype)
+        elif down:
+            self.h_upd = Downsample(channels, False, dims, dtype=self.dtype)
+            self.x_upd = Downsample(channels, False, dims, dtype=self.dtype)
+        else:
+            self.h_upd = self.x_upd = nn.Identity()
+
+        self.emb_layers = nn.Sequential(
+            nn.Identity() if self.efficient_activation else get_activation(activation),
+            linear(
+                emb_channels,
+                2 * self.out_channels if use_scale_shift_norm else self.out_channels,
+                dtype=self.dtype
+            ),
+        )
+        self.out_layers = nn.Sequential(
+            normalization(self.out_channels, dtype=self.dtype),
+            get_activation(activation),
+            nn.Dropout(p=dropout),
+            zero_module(conv_nd(dims, self.out_channels, self.out_channels, 3, padding=1, dtype=self.dtype)),
+        )
+
+        if self.out_channels == channels:
+            self.skip_connection = nn.Identity()
+        elif use_conv:
+            self.skip_connection = conv_nd(dims, channels, self.out_channels, 3, padding=1, dtype=self.dtype)
+        else:
+            self.skip_connection = conv_nd(dims, channels, self.out_channels, 1, dtype=self.dtype)
+
+    def forward(self, x, emb):
+        """
+        Apply the block to a Tensor, conditioned on a timestep embedding.
+        :param x: an [N x C x ...] Tensor of features.
+        :param emb: an [N x emb_channels] Tensor of timestep embeddings.
+        :return: an [N x C x ...] Tensor of outputs.
+        """
+        if self.updown:
+            in_rest, in_conv = self.in_layers[:-1], self.in_layers[-1]
+            h = in_rest(x)
+            h = self.h_upd(h)
+            x = self.x_upd(x)
+            h = in_conv(h)
+        else:
+            h = self.in_layers(x)
+        emb_out = self.emb_layers(emb).type(h.dtype)
+        while len(emb_out.shape) < len(h.shape):
+            emb_out = emb_out[..., None]
+        if self.use_scale_shift_norm:
+            out_norm, out_rest = self.out_layers[0], self.out_layers[1:]
+            scale, shift = torch.chunk(emb_out, 2, dim=1)
+            h = out_norm(h) * (1 + scale) + shift
+            h = out_rest(h)
+        else:
+            h = h + emb_out
+            h = self.out_layers(h)
+
+        res = self.skip_connection(x) + h
+        if self.scale_skip_connection:
+            res *= 0.7071  # 1 / sqrt(2), https://arxiv.org/pdf/2104.07636.pdf
+        return res
+
+
+class AttentionBlock(nn.Module):
+    """
+    An attention block that allows spatial positions to attend to each other.
+    Originally ported from here, but adapted to the N-d case.
+    https://github.com/hojonathanho/diffusion/blob/1e0dceb3b3495bbe19116a5e1b3596cd0706c543/diffusion_tf/models/unet.py#L66.
+    """
+
+    def __init__(
+            self,
+            channels,
+            num_heads=1,
+            num_head_channels=-1,
+            disable_self_attention=False,
+            encoder_channels=None,
+            dtype=None,
+    ):
+        super().__init__()
+        self.dtype = dtype
+        self.channels = channels
+        self.disable_self_attention = disable_self_attention
+        if num_head_channels == -1:
+            self.num_heads = num_heads
+        else:
+            assert (
+                channels % num_head_channels == 0
+            ), f'q,k,v channels {channels} is not divisible by num_head_channels {num_head_channels}'
+            self.num_heads = channels // num_head_channels
+        self.norm = normalization(channels, dtype=self.dtype)
+        self.qkv = conv_nd(1, channels, channels * 3, 1, dtype=self.dtype)
+        if self.disable_self_attention:
+            self.qkv = conv_nd(1, channels, channels, 1, dtype=self.dtype)
+        else:
+            self.qkv = conv_nd(1, channels, channels * 3, 1, dtype=self.dtype)
+        self.attention = QKVAttention(self.num_heads, disable_self_attention=disable_self_attention)
+
+        if encoder_channels is not None:
+            self.encoder_kv = conv_nd(1, encoder_channels, channels * 2, 1, dtype=self.dtype)
+            self.norm_encoder = normalization(encoder_channels, dtype=self.dtype)
+        self.proj_out = zero_module(conv_nd(1, channels, channels, 1, dtype=self.dtype))
+
+    def forward(self, x, encoder_out=None):
+        b, c, *spatial = x.shape
+        qkv = self.qkv(self.norm(x).view(b, c, -1))
+        if encoder_out is not None:
+            # from imagen article: https://arxiv.org/pdf/2205.11487.abs
+            encoder_out = self.norm_encoder(encoder_out)
+            # # #
+            encoder_out = self.encoder_kv(encoder_out)
+            h = self.attention(qkv, encoder_out)
+        else:
+            h = self.attention(qkv)
+        h = self.proj_out(h)
+        return x + h.reshape(b, c, *spatial)
+
+
+class QKVAttention(nn.Module):
+    """
+    A module which performs QKV attention. Matches legacy QKVAttention + input/ouput heads shaping
+    """
+
+    def __init__(self, n_heads, disable_self_attention=False):
+        super().__init__()
+        self.n_heads = n_heads
+        self.disable_self_attention = disable_self_attention
+
+    def forward(self, qkv, encoder_kv=None):
+        """
+        Apply QKV attention.
+        :param qkv: an [N x (H * 3 * C) x T] tensor of Qs, Ks, and Vs.
+        :return: an [N x (H * C) x T] tensor after attention.
+        """
+        bs, width, length = qkv.shape
+        if self.disable_self_attention:
+            ch = width // (1 * self.n_heads)
+            q, = qkv.reshape(bs * self.n_heads, ch * 1, length).split(ch, dim=1)
+        else:
+            assert width % (3 * self.n_heads) == 0
+            ch = width // (3 * self.n_heads)
+            q, k, v = qkv.reshape(bs * self.n_heads, ch * 3, length).split(ch, dim=1)
+        if encoder_kv is not None:
+            assert encoder_kv.shape[1] == self.n_heads * ch * 2
+            if self.disable_self_attention:
+                k, v = encoder_kv.reshape(bs * self.n_heads, ch * 2, -1).split(ch, dim=1)
+            else:
+                ek, ev = encoder_kv.reshape(bs * self.n_heads, ch * 2, -1).split(ch, dim=1)
+                k = torch.cat([ek, k], dim=-1)
+                v = torch.cat([ev, v], dim=-1)
+        # scale = 1 / math.sqrt(math.sqrt(ch))
+
+        q = q.permute(0, 2, 1)  # [bs * n_heads, length, ch]
+        k = k.permute(0, 2, 1)
+        v = v.permute(0, 2, 1)
+        a = torch.nn.functional.scaled_dot_product_attention(q, k, v, is_causal=False)
+        a = a.permute(0, 2, 1)  # [bs * n_heads, ch, length]
+
+
+        return a.reshape(bs, -1, length)
+
+
+class UNetModel(nn.Module):
+    """
+    The full UNet model with attention and timestep embedding.
+    :param in_channels: channels in the input Tensor.
+    :param model_channels: base channel count for the model.
+    :param out_channels: channels in the output Tensor.
+    :param num_res_blocks: number of residual blocks per downsample.
+    :param attention_resolutions: a collection of downsample rates at which
+        attention will take place. May be a set, list, or tuple.
+        For example, this contains 4, then at 4x downsampling, attention
+        will be used.
+    :param dropout: the dropout probability.
+    :param channel_mult: channel multiplier for each level of the UNet.
+    :param conv_resample: True, use learned convolutions for upsampling and
+        downsampling.
+    :param dims: determines the signal is 1D, 2D, or 3D.
+    :param num_classes: specified (as an int), then this model will be
+        class-conditional with `num_classes` classes.
+    :param num_heads: the number of attention heads in each attention layer.
+    :param num_heads_channels: specified, ignore num_heads and instead use
+                               a fixed channel width per attention head.
+    :param num_heads_upsample: works with num_heads to set a different number
+                               of heads for upsampling. Deprecated.
+    :param use_scale_shift_norm: use a FiLM-like conditioning mechanism.
+    :param resblock_updown: use residual blocks for up/downsampling.
+    """
+
+    def __init__(
+            self,
+            in_channels,
+            model_channels,
+            out_channels,
+            num_res_blocks,
+            attention_resolutions,
+            activation,
+            encoder_dim,
+            att_pool_heads,
+            encoder_channels,
+            image_size,
+            disable_self_attentions=None,
+            dropout=0,
+            channel_mult=(1, 2, 4, 8),
+            conv_resample=True,
+            dims=2,
+            makeZeroConv=False, #for ControlNet
+            num_classes=None,
+            precision='32',
+            num_heads=1,
+            num_head_channels=-1,
+            num_heads_upsample=-1,
+            use_scale_shift_norm=False,
+            resblock_updown=False,
+            efficient_activation=False,
+            scale_skip_connection=False,
+            aux_ch=None,
+            doCN=None,
+    ):
+        super().__init__()
+        self.aux_ch = aux_ch
+        self.doCN = doCN
+        if num_heads_upsample == -1:
+            num_heads_upsample = num_heads
+
+        self.encoder_channels = encoder_channels
+        self.encoder_dim = encoder_dim
+        self.efficient_activation = efficient_activation
+        self.scale_skip_connection = scale_skip_connection
+        if makeZeroConv:  # makeZeroConv indicates this module is for CN
+
+            in_channels = model_channels
+        # self.in_channels = in_channels
+        self.model_channels = model_channels
+        self.out_channels = out_channels
+        self.dropout = dropout
+
+        # adapt attention resolutions
+        if isinstance(attention_resolutions, str):
+            self.attention_resolutions = []
+            for res in attention_resolutions.split(','):
+                self.attention_resolutions.append(image_size // int(res))
+        else:
+            self.attention_resolutions = attention_resolutions
+        self.attention_resolutions = tuple(self.attention_resolutions)
+        #
+
+        # adapt disable self attention resolutions
+        if not disable_self_attentions:
+            self.disable_self_attentions = []
+        elif disable_self_attentions is True:
+            self.disable_self_attentions = attention_resolutions
+        elif isinstance(disable_self_attentions, str):
+            self.disable_self_attentions = []
+            for res in disable_self_attentions.split(','):
+                self.disable_self_attentions.append(image_size // int(res))
+        else:
+            self.disable_self_attentions = disable_self_attentions
+        self.disable_self_attentions = tuple(self.disable_self_attentions)
+
+        # adapt channel mult
+        if isinstance(channel_mult, str):
+            self.channel_mult = tuple(int(ch_mult) for ch_mult in channel_mult.split(','))
+        else:
+            self.channel_mult = tuple(channel_mult)
+
+        self.conv_resample = conv_resample
+        self.num_classes = num_classes
+        self.dtype = torch.float32
+
+        self.precision = str(precision)
+        self.use_fp16 = precision == '16'
+        if self.precision == '16':
+            self.dtype = torch.float16
+        elif self.precision == 'bf16':
+            self.dtype = torch.bfloat16
+
+        self.num_heads = num_heads
+        self.num_head_channels = num_head_channels
+        self.num_heads_upsample = num_heads_upsample
+
+        self.time_embed_dim = model_channels * max(self.channel_mult)
+        self.time_embed = nn.Sequential(
+            linear(model_channels, self.time_embed_dim, dtype=self.dtype),
+            get_activation(activation),
+            linear(self.time_embed_dim, self.time_embed_dim, dtype=self.dtype),
+        )
+
+        if self.num_classes is not None:
+            self.label_emb = nn.Embedding(num_classes, self.time_embed_dim)
+
+        ch = input_ch = int(self.channel_mult[0] * model_channels)
+        self.input_blocks = nn.ModuleList(
+            [TimestepEmbedSequential(conv_nd(dims, in_channels, ch, 3, padding=1, dtype=self.dtype))]
+        )
+        if makeZeroConv:
+            self.zero_convs = nn.ModuleList([self.make_zero_conv(ch)])
+        self._feature_size = ch
+        input_block_chans = [ch]
+        ds = 1
+
+        if isinstance(num_res_blocks, int):
+            num_res_blocks = [num_res_blocks]*len(self.channel_mult)
+        self.num_res_blocks = num_res_blocks
+
+        for level, mult in enumerate(self.channel_mult):
+            for _ in range(num_res_blocks[level]):
+                layers = [
+                    ResBlock(
+                        ch,
+                        self.time_embed_dim,
+                        dropout,
+                        out_channels=int(mult * model_channels),
+                        dims=dims,
+                        use_scale_shift_norm=use_scale_shift_norm,
+                        dtype=self.dtype,
+                        activation=activation,
+                        efficient_activation=self.efficient_activation,
+                        scale_skip_connection=self.scale_skip_connection,
+                    )
+                ]
+                ch = int(mult * model_channels)
+                if ds in self.attention_resolutions:
+
+                    layers.append(
+                        AttentionBlock(
+                            ch,
+                            num_heads=num_heads,
+                            num_head_channels=num_head_channels,
+                            encoder_channels=encoder_channels,
+                            dtype=self.dtype,
+                            disable_self_attention=ds in self.disable_self_attentions,
+                        )
+                    )
+
+                self.input_blocks.append(TimestepEmbedSequential(*layers))
+                if makeZeroConv:
+                    self.zero_convs.append(self.make_zero_conv(ch))
+                self._feature_size += ch
+                input_block_chans.append(ch)
+            if level != len(self.channel_mult) - 1:
+                out_ch = ch
+                self.input_blocks.append(
+                    TimestepEmbedSequential(
+                        ResBlock(
+                            ch,
+                            self.time_embed_dim,
+                            dropout,
+                            out_channels=out_ch,
+                            dims=dims,
+                            use_scale_shift_norm=use_scale_shift_norm,
+                            down=True,
+                            dtype=self.dtype,
+                            activation=activation,
+                            efficient_activation=self.efficient_activation,
+                            scale_skip_connection=self.scale_skip_connection,
+                        )
+                        if resblock_updown
+                        else Downsample(ch, conv_resample, dims=dims, out_channels=out_ch)
+                    )
+                )
+                ch = out_ch
+                input_block_chans.append(ch)
+                if makeZeroConv:
+                    self.zero_convs.append(self.make_zero_conv(ch))
+                ds *= 2
+                self._feature_size += ch
+
+        self.middle_block = TimestepEmbedSequential(
+            ResBlock(
+                ch,
+                self.time_embed_dim,
+                dropout,
+                dims=dims,
+                use_scale_shift_norm=use_scale_shift_norm,
+                dtype=self.dtype,
+                activation=activation,
+                efficient_activation=self.efficient_activation,
+                scale_skip_connection=self.scale_skip_connection,
+            ),
+            AttentionBlock(
+                ch,
+                num_heads=num_heads,
+                num_head_channels=num_head_channels,
+                encoder_channels=encoder_channels,
+                dtype=self.dtype,
+                disable_self_attention=ds in self.disable_self_attentions,
+            ),
+            ResBlock(
+                ch,
+                self.time_embed_dim,
+                dropout,
+                dims=dims,
+                use_scale_shift_norm=use_scale_shift_norm,
+                dtype=self.dtype,
+                activation=activation,
+                efficient_activation=self.efficient_activation,
+                scale_skip_connection=self.scale_skip_connection,
+            ),
+        )
+        if makeZeroConv:
+            self.middle_block_out = self.make_zero_conv(ch)
+        self._feature_size += ch
+
+        self.output_blocks = nn.ModuleList([])
+        for level, mult in list(enumerate(self.channel_mult))[::-1]:
+            for i in range(num_res_blocks[level] + 1):
+                ich = input_block_chans.pop()
+                layers = [
+                    ResBlock(
+                        ch + ich,
+                        self.time_embed_dim,
+                        dropout,
+                        out_channels=int(model_channels * mult),
+                        dims=dims,
+                        use_scale_shift_norm=use_scale_shift_norm,
+                        dtype=self.dtype,
+                        activation=activation,
+                        efficient_activation=self.efficient_activation,
+                        scale_skip_connection=self.scale_skip_connection,
+                    )
+                ]
+                ch = int(model_channels * mult)
+                if ds in self.attention_resolutions:
+                    layers.append(
+                        AttentionBlock(
+                            ch,
+                            num_heads=num_heads_upsample,
+                            num_head_channels=num_head_channels,
+                            encoder_channels=encoder_channels,
+                            dtype=self.dtype,
+                            disable_self_attention=ds in self.disable_self_attentions,
+                        )
+                    )
+                if level and i == num_res_blocks[level]:
+                    out_ch = ch
+                    layers.append(
+                        ResBlock(
+                            ch,
+                            self.time_embed_dim,
+                            dropout,
+                            out_channels=out_ch,
+                            dims=dims,
+                            use_scale_shift_norm=use_scale_shift_norm,
+                            up=True,
+                            dtype=self.dtype,
+                            activation=activation,
+                            efficient_activation=self.efficient_activation,
+                            scale_skip_connection=self.scale_skip_connection,
+                        )
+                        if resblock_updown
+                        else Upsample(ch, conv_resample, dims=dims, out_channels=out_ch)
+                    )
+                    ds //= 2
+                self.output_blocks.append(TimestepEmbedSequential(*layers))
+                self._feature_size += ch
+
+        self.out = nn.Sequential(
+            normalization(ch, dtype=self.dtype),
+            get_activation(activation),
+            zero_module(conv_nd(dims, input_ch, out_channels, 3, padding=1, dtype=self.dtype)),
+        )
+
+        self.activation_layer = get_activation(activation) if self.efficient_activation else nn.Identity()
+
+        self.encoder_pooling = nn.Sequential(
+            nn.LayerNorm(encoder_dim, dtype=self.dtype),
+            AttentionPooling(att_pool_heads, encoder_dim, dtype=self.dtype),
+            nn.Linear(encoder_dim, self.time_embed_dim, dtype=self.dtype),
+            nn.LayerNorm(self.time_embed_dim, dtype=self.dtype)
+        )
+
+        if encoder_dim != encoder_channels:
+            self.encoder_proj = nn.Linear(encoder_dim, encoder_channels, dtype=self.dtype)
+        else:
+            self.encoder_proj = nn.Identity()
+
+        self.cache = None
+
+    def make_zero_conv(self, channels):
+        return TimestepEmbedSequential(zero_module(conv_nd(2, channels, channels, 1, padding=0)))
+
+    def forward(self, x, timesteps, text_emb, timestep_text_emb=None, aug_emb=None, use_cache=False, **kwargs):
+        hs = []
+        emb = self.time_embed(timestep_embedding(timesteps, self.model_channels, dtype=self.dtype))
+
+        if use_cache and self.cache is not None:
+            encoder_out, encoder_pool = self.cache
+        else:
+            text_emb = text_emb.type(self.dtype)
+            encoder_out = self.encoder_proj(text_emb)
+            encoder_out = encoder_out.permute(0, 2, 1)  # NLC -> NCL
+            if timestep_text_emb is None:
+                timestep_text_emb = text_emb
+            encoder_pool = self.encoder_pooling(timestep_text_emb)
+            if use_cache:
+                self.cache = (encoder_out, encoder_pool)
+
+        emb = emb + encoder_pool.to(emb)
+
+        if aug_emb is not None:
+            emb = emb + aug_emb.to(emb)
+
+        emb = self.activation_layer(emb)
+
+        h = x.type(self.dtype)
+        for module in self.input_blocks:
+            h = module(h, emb, encoder_out)
+            hs.append(h)
+        h = self.middle_block(h, emb, encoder_out)
+        for module in self.output_blocks:
+            h = torch.cat([h, hs.pop()], dim=1)
+            h = module(h, emb, encoder_out)
+        h = h.type(self.dtype)
+        h = self.out(h)
+        return h
+
+class ControlledUnetModel(UNetModel):
+    def forward(
+        self,
+        x: Tensor,                   # B x 6 x H x W (dimension checked) — Concatenate main noisy input with low-res guidance
+        timesteps: Optional[Tensor], # [B] — diffusion timestep t
+        text_emb: Optional[Tensor],  # [B, 77, 4096] — T5 text token embeddings
+        control: List[Tensor] = None, # A list of "control" tensors
+        timestep_text_emb: Optional[Tensor] = None,  # [B, 77, 4096] — text used for pooled timestep conditioning
+        aug_emb: Optional[Tensor] = None, # [B, dim=768] — embedding of low-res noise level (aug_level)
+        use_cache: bool = False,          # bool — reuse cached text features for speed
+        only_mid_control: bool = False,
+        **kwargs
+    ):
+
+        hs = []
+
+        # 1) Build base timestep embedding (main diffusion step t)
+        #    This is the standard diffusion time conditioning.
+        emb = self.time_embed(timestep_embedding(
+            timesteps, self.model_channels, dtype=self.dtype)
+        ) # [B, dim=768]
+
+
+        # 2) Prepare text conditioning (and optionally reuse cached text features)
+        if use_cache and self.cache is not None:
+            # Reuse text features computed from a previous call (speed optimization)
+            encoder_out, encoder_pool = self.cache
+        else:
+            # Project tokens into the UNet conditioning channel space
+            text_emb = text_emb.type(self.dtype)      # [B, 77, 4096]
+            encoder_out = self.encoder_proj(text_emb) # [B, 77, dim=768]
+            encoder_out = encoder_out.permute(0, 2, 1)  # NLC -> NCL
+
+            # Choose which text to pool (default: same as text_emb)
+            if timestep_text_emb is None:
+                timestep_text_emb = text_emb
+
+            # Pooled text vector (global text summary) added into emb
+            encoder_pool = self.encoder_pooling(timestep_text_emb)
+
+        # 3) Combine time embedding + pooled text embedding
+        emb = emb + encoder_pool.to(emb) # [B, dim=768]
+
+        # 4) Add augmentation embedding (optional)
+        #    aug_emb encodes the noise level used in the low_res branch.
+        if aug_emb is not None:
+            emb = emb + aug_emb.to(emb) # [B, dim=768]
+
+        # 5) Nonlinearity after merging conditioning signals
+        emb = self.activation_layer(emb) # [B, dim=768]
+
+        with torch.no_grad():
+            h = x.type(self.dtype) # [B, 6, 256, 256]
+            for depth, module in enumerate(self.input_blocks):
+                # Dimension of h after calling module(h, emb, encoder_out)
+                # • depth 0-2:   [B, 128, 256, 256]
+                # • depth 3:     [B, 128, 128, 128]   ↓ 2× downsample
+                # • depth 4–5:   [B, 256, 128, 128]
+                # • depth 6:     [B, 256,  64,  64]   ↓ 2× downsample
+                # • depth 7–9:   [B, 512,  64,  64]
+                # • depth 10:    [B, 512,  32,  32]   ↓ 2× downsample
+                # • depth 11–14: [B, 768,  32,  32]
+                # • depth 15:    [B, 768,  16,  16]   ↓ 2× downsample
+                # • depth 16–17: [B, 768,  16,  16]
+                h = module(h, emb, encoder_out)
+                hs.append(h)
+            h = self.middle_block(h, emb, encoder_out) # [B, 768,  16,  16]
+        if control is not None:
+            h += control.pop()
+
+        for _, module in enumerate(self.output_blocks):
+            if only_mid_control or control is None:
+                h = torch.cat([h, hs.pop()], dim=1)
+            else:
+                h = torch.cat([h, hs.pop() + control.pop()], dim=1)
+            h = module(h, emb, encoder_out)
+        return self.out(h)
+
+
+class ControlNet(UNetModel):
+    """
+    Define the ControlNet architecture, which is just the U-Net Encoder
+    """
+
+    def __init__(self, aux_ch=None, *args, **kwargs):
+        super().__init__(makeZeroConv=True, aux_ch=aux_ch, *args, **kwargs)
+
+        del self.output_blocks  # we don't need the output blocks
+        del self.out
+
+        dims = 2
+        self.input_hint_block = TimestepEmbedSequential(
+            conv_nd(dims, self.aux_ch, 48, 3, padding=1),
+            nn.SiLU(),
+            conv_nd(dims, 48, 48, 3, padding=1),
+            nn.SiLU(),
+            conv_nd(dims, 48, 64, 3, padding=1, stride=1),
+            nn.SiLU(),
+            conv_nd(dims, 64, 64, 3, padding=1),
+            nn.SiLU(),
+            conv_nd(dims, 64, 96, 3, padding=1, stride=1),
+            nn.SiLU(),
+            conv_nd(dims, 96, 96, 3, padding=1),
+            nn.SiLU(),
+            conv_nd(dims, 96, 128, 3, padding=1, stride=1),
+            nn.SiLU(),
+            zero_module(conv_nd(dims, 128, self.model_channels, 3, padding=1))
+        )
+
+    def forward(
+        self,
+        x: Tensor,                  # None, main UNet input (default: None)
+        timesteps: Tensor,          # [B] — diffusion timestep t
+        text_emb: Tensor,           # B x 77 x 4096 — T5 text token embeddings
+        hint: Tensor,               # B x 3 x H x W — ControlNet hint (Dimension checked)
+        timestep_text_emb: Optional[Tensor] = None,  # [B, 77, 4096] — text used for pooled timestep conditioning
+        aug_emb: Optional[Tensor] = None, # [B, dim=768] — embedding of low-res noise level (aug_level)
+        use_cache: bool = False,          # bool — reuse cached text features for speed
+        **kwargs
+    ):
+        # ControlNet returns a list of "control" tensors (one per block)
+        # that will be added into the main UNet at corresponding depths.
+        outs = []
+
+        # 1) Build base timestep embedding (main diffusion step t)
+        #    This is the standard diffusion time conditioning.
+        emb = self.time_embed(
+            timestep_embedding(timesteps, self.model_channels, dtype=self.dtype)
+        ) # [B, dim=768]
+
+        # 2) Prepare text conditioning (and optionally reuse cached text features)
+        if use_cache and self.cache is not None:
+            # Reuse text features computed from a previous call (speed optimization)
+            encoder_out, encoder_pool = self.cache
+        else:
+            # Project tokens into the UNet conditioning channel space
+            text_emb = text_emb.type(self.dtype)        # [B, 77, 4096]
+            encoder_out = self.encoder_proj(text_emb)   # [B, 77, dim=768]
+            encoder_out = encoder_out.permute(0, 2, 1)  # NLC -> NCL for later blocks
+
+            # Choose which text to pool (default: same as text_emb)
+            if timestep_text_emb is None:
+                timestep_text_emb = text_emb
+
+            # Pooled text vector (global text summary) added into emb
+            encoder_pool = self.encoder_pooling(timestep_text_emb) # [B, dim=768]
+
+        # 3) Combine time embedding + pooled text embedding
+        emb = emb + encoder_pool.to(emb) # [B, dim=768]
+
+        # 4) Add augmentation embedding (optional)
+        #    aug_emb encodes the noise level used in the low_res branch.
+        if aug_emb is not None:
+            emb = emb + aug_emb.to(emb) # [B, dim=768]
+
+        # 5) Nonlinearity after merging conditioning signals
+        emb = self.activation_layer(emb) # [B, dim=768]
+
+        # 6) Encode the hint into a feature map aligned with UNet channels
+        guided_hint = self.input_hint_block(hint, emb, encoder_out) # [B, D=128, H=256, W=256]
+        x = guided_hint # [B, D=128, H=256, W=256]
+
+        # 7) Encoder-only UNet pass (ControlNet is "U-Net encoder + zero-conv taps")
+        h = x.type(self.dtype)
+
+        # zero_convs are zero-initialized 1×1 convolution layers used by ControlNet
+        # to inject guidance into the main UNet as additive residuals:
+        #
+        #     UNet_block_output + zero_conv(ControlNet_feature)
+        #
+        # They do NOT replace UNet features — they only add small corrections.
+        #
+        # Because zero_convs start from zero:
+        #   • The pretrained UNet behavior is preserved
+        #   • Fine-tuning is stable and safe
+        #   • ControlNet can be attached to any pretrained diffusion model
+        #   • Guidance strength grows gradually during training
+        #
+        # This design is what makes ControlNet training stable.
+
+        for depth, (module, zero_conv) in enumerate(zip(self.input_blocks, self.zero_convs)):
+            if guided_hint is not None:
+
+                # First block: inject hint once (then drop it)
+                # TimestepEmbedSequential(
+                #   (0): Conv2d(128, 128,
+                #               kernel_size=(3, 3),
+                #               stride=(1, 1),
+                #               padding=(1, 1)))
+                # • depth 0:     [B, 128, 256, 256]
+                h = module(h, emb, encoder_out)    # run encoder block, [B, D=128, H=256, W=256]
+
+                h = h + guided_hint                # add hint guidance
+                guided_hint = None                 # inject only once
+            else:
+                # Remaining blocks: standard encoder progression
+                # This progressively downsamples spatial resolution while increasing channel width:
+                # Dimension of h after calling module(h, emb, encoder_out)
+                # • depth 1-2:   [B, 128, 256, 256]
+                # • depth 3:     [B, 128, 128, 128]   ↓ 2× downsample
+                # • depth 4–5:   [B, 256, 128, 128]
+                # • depth 6:     [B, 256,  64,  64]   ↓ 2× downsample
+                # • depth 7–9:   [B, 512,  64,  64]
+                # • depth 10:    [B, 512,  32,  32]   ↓ 2× downsample
+                # • depth 11–14: [B, 768,  32,  32]
+                # • depth 15:    [B, 768,  16,  16]   ↓ 2× downsample
+                # • depth 16–17: [B, 768,  16,  16]
+                h = module(h, emb, encoder_out)
+
+                # print(depth, h.shape)
+
+            outs.append(zero_conv(h, emb, encoder_out))
+
+        # 8) Middle block and its control output
+        h = self.middle_block(h, emb, encoder_out) # [B, 768,  16,  16]
+
+        # 9) middle_block_out() returns Tensor[B, 768, 16, 16]
+        outs.append(self.middle_block_out(h, emb, encoder_out))
+
+        return outs
+
+class SuperResUNetModel(ControlledUnetModel):
+    """
+    A text2im model that performs super-resolution.
+    Expects an extra kwarg `low_res` to condition on a low-resolution image.
+    """
+
+    def __init__(self, low_res_diffusion, interpolate_mode='bilinear', *args, **kwargs):
+        self.low_res_diffusion = low_res_diffusion
+        self.interpolate_mode = interpolate_mode
+        super().__init__(*args, **kwargs)
+
+        self.aug_proj = nn.Sequential(
+            linear(self.model_channels, self.time_embed_dim, dtype=self.dtype),
+            get_activation(kwargs['activation']),
+            linear(self.time_embed_dim, self.time_embed_dim, dtype=self.dtype),
+        )
+        if self.doCN:
+            self.control_model = ControlNet(*args, **kwargs)
+            # print('Creating ControlNet...')
+            rich_info("Creating ControlNet")
+        else:
+            self.control_model = None
+
+    def forward(self, x, timesteps, low_res, hint=None, aug_level=None, **kwargs):
+        """
+        x:
+            Noisy high-resolution input x_t from the main diffusion process:
+                x_t = q_sample(x_start, t, noise)
+
+            This is the signal the UNet is trained to denoise and reconstruct.
+
+            Shape: [B, 3, H, W]   (H = W = 256)
+
+
+        low_res:
+            Low-resolution guidance used for super-resolution.
+
+            It is a degraded / downsampled version of the target image that provides
+            coarse structure and color to guide the reconstruction of fine details.
+
+            Shape: [B, 3, H, W]   (upsampled to match x)
+
+
+        aug_level:
+            Controls how noisy the low-resolution guidance is.
+
+            This lets the model see both clean and imperfect guidance during training,
+            so it does not rely on perfect low-resolution inputs.
+
+            aug_level ∈ [0, 1] → mapped to diffusion timestep in [0, 1000].
+
+            • aug_level = 0
+                → clean guidance (standard super-resolution)
+
+            • aug_level > 0
+                → noisy guidance, forcing the model to rely more on learned priors
+
+            This improves robustness and generalization.
+        """
+
+        bs, _, new_height, new_width = x.shape
+
+        # Interpolation alignment flag (needed for bilinear / bicubic)
+        align_corners = True
+
+        # Nearest mode does not support align_corners
+        if self.interpolate_mode == 'nearest':
+            align_corners = None
+
+        # Upsample low-resolution guidance to match high-resolution size
+        upsampled = F.interpolate(
+            low_res,                        # low-res conditioning input
+            (new_height, new_width),        # target resolution
+            mode=self.interpolate_mode,
+            align_corners=align_corners,
+        )
+
+        # Choose noise level for low-res guidance
+        if aug_level is None:
+            # Random noise level for data augmentation (uniform over timesteps)
+            aug_steps = (np.random.random(bs)*1000).astype(np.int64)  # uniform [0, 1)
+            aug_steps = torch.from_numpy(aug_steps).to(x.device, dtype=torch.long)
+        else:
+            # Fixed noise level controlled by aug_level
+            aug_steps = torch.tensor([int(aug_level * 1000)]).repeat(bs).to(x.device, dtype=torch.long)
+
+        # Diffuse the low-res guidance by aug_steps
+        # aug_steps = 0 → clean guidance
+        # aug_steps > 0 → noisy guidance
+        upsampled = self.low_res_diffusion.q_sample(upsampled, aug_steps)
+
+        # Concatenate main noisy input with low-res guidance
+        # UNet input becomes: [x_t , noisy_low_res]
+        x = torch.cat([x, upsampled], dim=1)
+
+        # Encode augmentation noise level (aug_steps) into a timestep embedding
+        # This allows the UNet to adapt its behavior based on how noisy the low-res guidance is
+        aug_emb = self.aug_proj(
+            timestep_embedding(aug_steps, self.model_channels, dtype=self.dtype)
+        ) # [B, dim=768]
+
+        if self.doCN: # Default doCN is True
+            # Optional ControlNet-style conditioning branch
+            # Injects additional structural guidance (e.g., edge / hint maps)
+            control: List[Tensor] = self.control_model(
+                x=None,                     # ControlNet only uses conditioning, not the main x
+                hint=hint,                  # Spatial guidance map
+                timesteps=timesteps,        # Diffusion timestep
+                aug_emb=aug_emb,            # Noise-level embedding for low-res guidance
+                **kwargs
+            )
+        else:
+            # No ControlNet guidance
+            control = None
+        return super().forward(x, timesteps, control=control, aug_emb=aug_emb, **kwargs)
