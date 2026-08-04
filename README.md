@@ -34,7 +34,6 @@
 </table>
 
 > ⚡ **Calibration-free and data-free LLM quantization.**  
-> ReRound improves low-bit weight quantization without requiring calibration samples.
 
 > 🧭 **Resolve uncertain rounding decisions.**  
 > Instead of making every rounding decision independently, ReRound revisits ambiguous weights near rounding midpoints using a learned weight prior.
