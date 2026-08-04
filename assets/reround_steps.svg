@@ -1,0 +1,154 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="1120"
+  height="280"
+  viewBox="0 0 1120 280"
+  role="img"
+  aria-labelledby="title desc"
+>
+  <title id="title">ReRound in three steps</title>
+  <desc id="desc">
+    Score midpoint ambiguity, reconstruct weight proposals, and select the final rounding.
+  </desc>
+
+  <style>
+    .panel {
+      fill: #F9FCFD;
+      stroke: #B8DDEA;
+      stroke-width: 2;
+    }
+
+    .number-circle {
+      fill: #4A93A8;
+    }
+
+    .number {
+      fill: #FFFFFF;
+      font: 700 21px Arial, sans-serif;
+      text-anchor: middle;
+      dominant-baseline: middle;
+    }
+
+    .label {
+      fill: #4A93A8;
+      font: 700 16px Arial, sans-serif;
+      letter-spacing: 1px;
+    }
+
+    .heading {
+      fill: #404040;
+      font: 700 23px Arial, sans-serif;
+    }
+
+    .body {
+      fill: #555555;
+      font: 17px Arial, sans-serif;
+    }
+
+    .arrow {
+      fill: none;
+      stroke: #82B7C7;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  </style>
+
+  <!-- Step 1 -->
+  <rect
+    class="panel"
+    x="20"
+    y="28"
+    width="300"
+    height="220"
+    rx="18"
+  />
+
+  <circle
+    class="number-circle"
+    cx="54"
+    cy="28"
+    r="19"
+  />
+  <text class="number" x="54" y="29">1</text>
+
+  <text class="label" x="48" y="82">AMBIGUITY</text>
+
+  <text class="heading" x="48" y="122">
+    <tspan x="48" dy="0">Score Midpoint</tspan>
+    <tspan x="48" dy="29">Ambiguity</tspan>
+  </text>
+
+  <text class="body" x="48" y="192">
+    <tspan x="48" dy="0">Give stronger guidance</tspan>
+    <tspan x="48" dy="25">near rounding midpoints.</tspan>
+  </text>
+
+  <!-- Arrow 1 -->
+  <path class="arrow" d="M342 138 H382" />
+  <path class="arrow" d="M370 126 L382 138 L370 150" />
+
+  <!-- Step 2 -->
+  <rect
+    class="panel"
+    x="405"
+    y="28"
+    width="300"
+    height="220"
+    rx="18"
+  />
+
+  <circle
+    class="number-circle"
+    cx="439"
+    cy="28"
+    r="19"
+  />
+  <text class="number" x="439" y="29">2</text>
+
+  <text class="label" x="433" y="82">RECONSTRUCTION</text>
+
+  <text class="heading" x="433" y="122">
+    <tspan x="433" dy="0">Reconstruct</tspan>
+    <tspan x="433" dy="29">High-Precision Weights</tspan>
+  </text>
+  
+  <text class="body" x="433" y="192">
+    <tspan x="433" dy="0">Use the diffusion prior</tspan>
+    <tspan x="433" dy="25">to reconstruct the weights.</tspan>
+  </text>
+
+  <!-- Arrow 2 -->
+  <path class="arrow" d="M727 138 H767" />
+  <path class="arrow" d="M755 126 L767 138 L755 150" />
+
+  <!-- Step 3 -->
+  <rect
+    class="panel"
+    x="790"
+    y="28"
+    width="310"
+    height="220"
+    rx="18"
+  />
+
+  <circle
+    class="number-circle"
+    cx="824"
+    cy="28"
+    r="19"
+  />
+  <text class="number" x="824" y="29">3</text>
+
+  <text class="label" x="818" y="82">SELECTION</text>
+
+  <text class="heading" x="818" y="122">
+    <tspan x="818" dy="0">Select the Final</tspan>
+    <tspan x="818" dy="29">Rounding</tspan>
+  </text>
+
+  <text class="body" x="818" y="192">
+    <tspan x="818" dy="0">Keep the candidate with</tspan>
+    <tspan x="818" dy="25">the lowest spectral loss.</tspan>
+  </text>
+</svg>
