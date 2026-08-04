@@ -148,7 +148,7 @@
   </text>
 
   <text class="body" x="818" y="192">
-    <tspan x="818" dy="0">Keep the candidate with</tspan>
+    <tspan x="818" dy="0">Keep the rounding result with</tspan>
     <tspan x="818" dy="25">the lowest spectral loss.</tspan>
   </text>
 </svg>
