@@ -68,7 +68,7 @@ ReRound was tested with the following environment:
 <table>
 <tr>
 <td width="30">
-  <img src="https://cdn.simpleicons.org/ubuntu/E95420" width="20" alt="Ubuntu">
+  <img src="https://cdn.simpleicons.org/ubuntu/E95420" width="40" alt="Ubuntu">
 </td>
 <td width="180"><strong>Operating System</strong></td>
 <td>Ubuntu 22.04.3 LTS</td>
@@ -76,7 +76,7 @@ ReRound was tested with the following environment:
 
 <tr>
 <td>
-  <img src="https://cdn.simpleicons.org/python/3776AB" width="20" alt="Python">
+  <img src="https://cdn.simpleicons.org/python/3776AB" width="40" alt="Python">
 </td>
 <td><strong>Python</strong></td>
 <td>3.11</td>
@@ -84,7 +84,7 @@ ReRound was tested with the following environment:
 
 <tr>
 <td>
-  <img src="https://cdn.simpleicons.org/pytorch/EE4C2C" width="20" alt="PyTorch">
+  <img src="https://cdn.simpleicons.org/pytorch/EE4C2C" width="40" alt="PyTorch">
 </td>
 <td><strong>PyTorch</strong></td>
 <td>2.5.1</td>
@@ -92,7 +92,7 @@ ReRound was tested with the following environment:
 
 <tr>
 <td>
-  <img src="https://cdn.simpleicons.org/nvidia/76B900" width="20" alt="CUDA">
+  <img src="https://cdn.simpleicons.org/nvidia/76B900" width="40" alt="CUDA">
 </td>
 <td><strong>CUDA</strong></td>
 <td>12.4</td>
@@ -100,7 +100,7 @@ ReRound was tested with the following environment:
 
 <tr>
 <td>
-  <img src="https://api.iconify.design/mdi:memory.svg" width="20" alt="Memory">
+  <img src="https://api.iconify.design/mdi:memory.svg" width="40" alt="Memory">
 </td>
 <td><strong>RAM</strong></td>
 <td>128 GB</td>
@@ -111,8 +111,6 @@ ReRound was tested with the following environment:
 
 - NVIDIA GeForce RTX 4090
 - NVIDIA GeForce RTX 3090
-
-> ReRound has been tested on the GPUs listed above. Other CUDA-compatible NVIDIA GPUs may also work with sufficient GPU memory.
 
 ### Create the Conda Environment
 
