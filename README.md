@@ -18,6 +18,24 @@
 </a>
 </p>
 
+# ReRound
+
+<p align="center">
+  <strong>Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization</strong>
+</p>
+
+<p align="center">
+  Paper badges here
+</p>
+
+<p align="center">
+  <a href="#-overview">Overview</a> •
+  <a href="#-environment-setup">Setup</a> •
+  <a href="#-weight-recovery">Weight Recovery</a> •
+  <a href="#-reround-quantization-and-evaluation">Evaluation</a> •
+  <a href="#-citation">Citation</a>
+</p>
+
 ###### tags: `large language models`, `post-training quantization`, `calibration-free quantization`, `diffusion prior`, `weight-only quantization`
 
 This repo is the official implementation of "**ReRound: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization.**"
