@@ -67,7 +67,7 @@ ReRound uses diffusion-reconstructed weights to revisit these ambiguous cases. I
 
 ## What Does ReRound Change?
 
-ReRound keeps the same quantization setup as RTN. It only changes how ambiguous rounding decisions are handled.
+ReRound keeps the same quantization setup as RTN. It changes how ambiguous rounding decisions are handled.
 
 | | RTN | ReRound |
 |---|---|---|
