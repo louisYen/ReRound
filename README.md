@@ -189,8 +189,8 @@ ReRound was tested with the following setup:
 <td width="55" align="center">
   <img
     src="https://cdn.simpleicons.org/ubuntu/E95420"
-    width="30"
-    height="30"
+    width="20"
+    height="20"
     alt="Ubuntu"
   >
 </td>
@@ -202,8 +202,8 @@ ReRound was tested with the following setup:
 <td align="center">
   <img
     src="https://cdn.simpleicons.org/python/3776AB"
-    width="30"
-    height="30"
+    width="20"
+    height="20"
     alt="Python"
   >
 </td>
@@ -215,8 +215,8 @@ ReRound was tested with the following setup:
 <td align="center">
   <img
     src="https://cdn.simpleicons.org/pytorch/EE4C2C"
-    width="30"
-    height="30"
+    width="20"
+    height="20"
     alt="PyTorch"
   >
 </td>
@@ -228,8 +228,8 @@ ReRound was tested with the following setup:
 <td align="center">
   <img
     src="https://cdn.simpleicons.org/nvidia/76B900"
-    width="30"
-    height="30"
+    width="20"
+    height="20"
     alt="CUDA"
   >
 </td>
@@ -241,8 +241,8 @@ ReRound was tested with the following setup:
 <td align="center">
   <img
     src="https://api.iconify.design/mdi:memory.svg?color=%23555555"
-    width="30"
-    height="30"
+    width="20"
+    height="20"
     alt="RAM"
   >
 </td>
