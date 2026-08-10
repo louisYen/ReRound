@@ -1,3 +1,7 @@
+
+
+
+
 <h1 align="center">
   ReRound
 </h1>
@@ -50,6 +54,19 @@
 Post-training quantization (PTQ) compresses an already trained LLM by mapping its high-precision weights to a small set of low-bit levels. For most weights, the nearest level is obvious. The difficult cases are near the midpoint, where even a tiny difference can change the rounding direction.
 
 ReRound uses diffusion-reconstructed weights to revisit these ambiguous cases. It then keeps the quantized matrix that better preserves the structure of the original weights.
+
+---
+
+<h2 align="center">🎬 ReRound Tutorial</h2>
+
+This animation shows how ReRound improves conventional rounding by using a learned diffusion prior to resolve uncertain rounding decisions.
+
+> **Playback tip:** To adjust the animation speed, click **⋮** in the video player and select **⏱ Playback speed**.
+
+https://github.com/user-attachments/assets/e2be1e0e-6764-4d43-95ca-13a59c8049c3
+
+
+
 
 ---
 
