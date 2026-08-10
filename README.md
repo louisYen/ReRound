@@ -57,7 +57,8 @@ ReRound uses diffusion-reconstructed weights to revisit these ambiguous cases. I
 
 ---
 
-<h2 align="center">🎬 ReRound Tutorial</h2>
+<!-- <h2 align="center">🎬 ReRound Tutorial</h2> -->
+## 🎬 ReRound Overview
 
 This animation shows how ReRound improves conventional rounding by using a learned diffusion prior to resolve uncertain rounding decisions.
 
