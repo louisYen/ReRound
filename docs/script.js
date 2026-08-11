@@ -20,26 +20,6 @@
     [codeButton, footerCode].forEach((el) => { if (el) el.href = config.codeUrl; });
   }
 
-  // Local walkthrough video
-  const video = document.getElementById('reroundVideo');
-  const videoPlaceholder = document.getElementById('videoPlaceholder');
-  
-  const animationUrl = 'assets/ReRound_Overview.mp4';
-  
-  if (video) {
-    video.src = animationUrl;
-  
-    video.addEventListener('loadedmetadata', () => {
-      video.hidden = false;
-      if (videoPlaceholder) videoPlaceholder.hidden = true;
-    });
-  
-    video.addEventListener('error', () => {
-      video.hidden = true;
-      if (videoPlaceholder) videoPlaceholder.hidden = false;
-    });
-  }
-
   // BibTeX
   const bibtexCode = document.getElementById('bibtexCode');
   const copyButton = document.getElementById('copyBibtex');
