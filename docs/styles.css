@@ -340,3 +340,15 @@ img { display: block; max-width: 100%; }
 .rounding-labels strong {
   color: var(--ink);
 }
+
+.playback-tip {
+  margin: 14px 4px 0;
+  color: #aeb8ca;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.playback-tip strong {
+  color: #ffffff;
+  font-weight: 700;
+}
