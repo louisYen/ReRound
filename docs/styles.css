@@ -316,3 +316,27 @@ img { display: block; max-width: 100%; }
   .footer-inner { align-items: flex-start; }
   .footer-inner > div { flex-wrap: wrap; justify-content: flex-end; }
 }
+
+.rounding-head-right {
+  max-width: 470px;
+}
+
+.rounding-head-right p {
+  margin: 0;
+}
+
+.rounding-labels {
+  display: flex;
+  gap: 22px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.rounding-labels span {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.rounding-labels strong {
+  color: var(--ink);
+}
