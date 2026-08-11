@@ -77,9 +77,20 @@
         <div class="rounding-card-head">
           <div>
             <span class="mini-label">AFTER QUANTIZATION SCALING</span>
-            <h2>The weight is now between two integer levels. Which one should it take?</h2>
+            <h2>The scaled weight is 1.48. Now it must be rounded to 1 or 2.</h2>
           </div>
-          <p>Quantization scaling has already mapped the original weight into quantized coordinates. The remaining decision is whether <strong>1.48</strong> rounds down to <strong>1</strong> or up to <strong>2</strong>.</p>
+      
+          <div class="rounding-head-right">
+            <p>
+              Quantization scaling has mapped the original weight into quantized coordinates.
+              The remaining choice is between the two adjacent integer levels.
+            </p>
+      
+            <div class="rounding-labels">
+              <span><strong>1</strong> = floor · round down</span>
+              <span><strong>2</strong> = ceiling · round up</span>
+            </div>
+          </div>
         </div>
 
         <div class="scale-wrap" aria-label="Quantization-scaled weight 1.48, midpoint 1.5, reconstructed value 1.76, adjacent integer levels 1 and 2">
