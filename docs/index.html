@@ -138,7 +138,7 @@
           When a scaled weight is clearly closer to one quantization level, round-to-nearest (RTN) already gives a clear choice. Near a midpoint, the distances to the floor and ceiling become very similar. ReRound uses a diffusion prior of the pretrained LLM's own weights as an additional signal for these uncertain cases.
         </p>
         <p class="lead secondary">
-          No calibration text is needed. The reconstructed weights are used only before deployment to choose the final quantized integers; they do not replace the deployed quantized model.
+          No calibration data is needed. Reconstructed weights only guide rounding; the deployed model remains low-bit quantized.
         </p>
       </div>
     </section>
