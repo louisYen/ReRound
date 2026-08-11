@@ -122,7 +122,7 @@
           </div>
           <div class="decision-box reround-box">
             <span class="decision-pill pink-pill">ReRound</span>
-            <h3>ReRound adds guidance from the reconstruction.</h3>
+            <h3>ReRound adds guidance from the diffusion prior.</h3>
             <p>The reconstruction is <strong>1.76</strong>, on the other side of the midpoint. When it remains close to the scaled weight, it can support changing the rounding choice to <strong>2</strong>.</p>
           </div>
         </div>
@@ -135,7 +135,7 @@
         <div class="section-kicker">TL;DR</div>
         <h2>ReRound is designed for weights near a rounding midpoint.</h2>
         <p class="lead">
-          When a scaled weight is clearly closer to one quantization level, round-to-nearest (RTN) already gives a clear choice. Near a midpoint, the distances to the floor and ceiling become very similar. ReRound uses a diffusion reconstruction of the pretrained LLM's own weights as an additional signal for these uncertain cases.
+          When a scaled weight is clearly closer to one quantization level, round-to-nearest (RTN) already gives a clear choice. Near a midpoint, the distances to the floor and ceiling become very similar. ReRound uses a diffusion prior of the pretrained LLM's own weights as an additional signal for these uncertain cases.
         </p>
         <p class="lead secondary">
           No calibration text is needed. The reconstructed weights are used only before deployment to choose the final quantized integers; they do not replace the deployed quantized model.
@@ -199,13 +199,10 @@
         <p class="animation-intro">This short walkthrough starts with nearest rounding, shows why weights near a midpoint are uncertain, and then shows how ReRound uses reconstructed weights to revisit those choices.</p>
 
         <div class="video-shell">
-          <video id="reroundVideo" controls playsinline preload="metadata">
+          <video controls playsinline preload="metadata">
+            <source src="./assets/ReRound_Overview.mp4" type="video/mp4">
             Your browser does not support HTML5 video.
           </video>
-          <div class="video-placeholder" id="videoPlaceholder" hidden>
-            <strong>Walkthrough video not uploaded yet.</strong>
-            <span>Add <code>ReRound_Overview.mp4</code> to <code>docs/assets/</code> and the player will appear here automatically.</span>
-          </div>
         </div>
       </div>
     </section>
