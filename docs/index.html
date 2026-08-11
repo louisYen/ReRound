@@ -77,7 +77,7 @@
         <div class="rounding-card-head">
           <div>
             <span class="mini-label">AFTER QUANTIZATION SCALING</span>
-            <h2>The scaled weight is 1.48. Now it must be rounded to 1 or 2.</h2>
+            <h2>The weight is now between two integer levels. Which one should it take?</h2>
           </div>
           <p>Quantization scaling has already mapped the original weight into quantized coordinates. The remaining decision is whether <strong>1.48</strong> rounds down to <strong>1</strong> or up to <strong>2</strong>.</p>
         </div>
@@ -107,7 +107,7 @@
           <div class="decision-box rtn-box">
             <span class="decision-pill">RTN</span>
             <h3>RTN picks the closer integer.</h3>
-            <p>1.48 is <strong>0.48</strong> away from 1 and <strong>0.52</strong> away from 2, so round-to-nearest chooses <strong>1</strong>.</p>
+            <p>1.48 is <strong>0.48</strong> away from 1 and <strong>0.52</strong> away from 2, so round-to-nearest (RTN) chooses <strong>1</strong>.</p>
           </div>
           <div class="decision-box reround-box">
             <span class="decision-pill pink-pill">ReRound</span>
@@ -124,7 +124,7 @@
         <div class="section-kicker">TL;DR</div>
         <h2>ReRound is designed for weights near a rounding midpoint.</h2>
         <p class="lead">
-          When a scaled weight is clearly closer to one quantization level, round-to-nearest already gives a clear choice. Near a midpoint, the distances to the floor and ceiling become very similar. ReRound uses a diffusion reconstruction of the pretrained LLM's own weights as an additional signal for these uncertain cases.
+          When a scaled weight is clearly closer to one quantization level, round-to-nearest (RTN) already gives a clear choice. Near a midpoint, the distances to the floor and ceiling become very similar. ReRound uses a diffusion reconstruction of the pretrained LLM's own weights as an additional signal for these uncertain cases.
         </p>
         <p class="lead secondary">
           No calibration text is needed. The reconstructed weights are used only before deployment to choose the final quantized integers; they do not replace the deployed quantized model.
@@ -193,7 +193,7 @@
           </video>
           <div class="video-placeholder" id="videoPlaceholder" hidden>
             <strong>Walkthrough video not uploaded yet.</strong>
-            <span>Add <code>reround-animation.mp4</code> to <code>docs/assets/</code> and the player will appear here automatically.</span>
+            <span>Add <code>ReRound_Overview.mp4</code> to <code>docs/assets/</code> and the player will appear here automatically.</span>
           </div>
         </div>
       </div>
