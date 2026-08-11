@@ -23,7 +23,7 @@
   // Local walkthrough video
   const video = document.getElementById('reroundVideo');
   const videoPlaceholder = document.getElementById('videoPlaceholder');
-  const animationUrl = config.animationUrl || 'assets/reround-animation.mp4';
+  const animationUrl = 'assets/ReRound_Overview.mp4';
 
   if (video) {
     video.src = animationUrl;
