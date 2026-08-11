@@ -20,7 +20,7 @@
     [codeButton, footerCode].forEach((el) => { if (el) el.href = config.codeUrl; });
   }
 
-  // Local animation file (recommended for GitHub Pages)
+  // Local walkthrough video
   const video = document.getElementById('reroundVideo');
   const videoPlaceholder = document.getElementById('videoPlaceholder');
   const animationUrl = config.animationUrl || 'assets/reround-animation.mp4';
@@ -60,20 +60,20 @@
     {
       image: 'assets/Rounding_Path.png',
       alt: 'Two paths whose first segments are 0.48 km and 0.52 km',
-      title: 'The nearby choice looks obvious.',
-      caption: 'If all you know is 0.48 km versus 0.52 km, the left path feels like the natural choice.'
+      title: 'The shorter distance looks preferable.',
+      caption: 'With only 0.48 km and 0.52 km shown, the left path looks like the natural choice.'
     },
     {
       image: 'assets/Local_not_Ideal.png',
       alt: 'The locally shorter path later becomes a difficult mountain route',
-      title: 'Then you see more of the route.',
-      caption: 'The shorter first segment does not guarantee the better path. That small local difference was not enough to make the full decision.'
+      title: 'The rest of the route changes the picture.',
+      caption: 'The shorter first segment may still lead to a harder route. The small local difference is not enough to judge the full path.'
     },
     {
       image: 'assets/Prior_Knowledge.png',
       alt: 'A wider view of the landscape reveals how the routes continue',
-      title: 'A wider view gives you another clue.',
-      caption: 'Once you know more about the landscape, you can make a better-informed choice. ReRound gets this extra clue from a learned prior over the model\'s weights.'
+      title: 'The wider landscape adds another clue.',
+      caption: 'With more of the landscape visible, the choice can use more than the first segment alone. ReRound gets a similar extra signal from a learned prior over the model\'s weights.'
     }
   ];
 
