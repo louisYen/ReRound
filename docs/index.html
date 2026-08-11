@@ -3,259 +3,251 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="ReRound: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization." />
   <title>ReRound — Calibration-Free LLM Quantization</title>
-  <meta name="description" content="ReRound uses reconstructive rounding to resolve midpoint ambiguity in calibration-free LLM quantization." />
-  <meta name="theme-color" content="#f6f8fb" />
-  <meta property="og:title" content="ReRound — Calibration-Free LLM Quantization" />
-  <meta property="og:description" content="Reconstructive rounding for ambiguous low-bit quantization decisions." />
-  <meta property="og:type" content="website" />
-  <meta property="og:image" content="assets/animation-poster.svg" />
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23141b2d'/%3E%3Ccircle cx='24' cy='32' r='9' fill='%23e79808'/%3E%3Ccircle cx='42' cy='32' r='9' fill='%23ff5579'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="noise" aria-hidden="true"></div>
-
   <header class="topbar">
     <a class="brand" href="#top" aria-label="ReRound home">
-      <span class="brand-mark" aria-hidden="true">
-        <span class="brand-line"></span><span class="brand-dot dot-a"></span><span class="brand-dot dot-b"></span>
-      </span>
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
       <span>ReRound</span>
     </a>
-    <nav aria-label="Main navigation">
+    <nav class="nav" aria-label="Main navigation">
       <a href="#intuition">Intuition</a>
       <a href="#animation">Animation</a>
-      <a href="#results">Results</a>
       <a href="#method">Method</a>
+      <a href="#results">Results</a>
       <a href="#citation">BibTeX</a>
     </nav>
   </header>
 
   <main id="top">
+    <!-- HERO -->
     <section class="hero shell">
-      <div class="hero-copy reveal">
-        <div class="eyebrow">CALIBRATION-FREE · WEIGHT-ONLY PTQ</div>
-        <h1><span class="re">Re</span><span class="round">Round</span></h1>
-        <p class="hero-title">Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization</p>
-        <p class="authors"><strong>He-Yen Hsieh</strong> <span>·</span> <strong>H. T. Kung</strong></p>
-        <p class="affiliation">Harvard University</p>
-        <div class="hero-actions">
-          <a class="button primary" id="paper-link" href="#" aria-disabled="true">
-            <span class="button-icon">▤</span><span id="paper-label">Paper · arXiv soon</span>
-          </a>
-          <a class="button" id="code-link" href="https://github.com/louisYen/ReRound" target="_blank" rel="noreferrer">
-            <span class="button-icon">⌘</span> Code
-          </a>
-          <button class="button" type="button" data-scroll="citation"><span class="button-icon">{ }</span> BibTeX</button>
-        </div>
+      <div class="eyebrow">CALIBRATION-FREE LLM QUANTIZATION</div>
+      <h1>ReRound</h1>
+      <p class="hero-subtitle">Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization</p>
+
+      <div class="authors">
+        <span>He-Yen Hsieh</span>
+        <span class="author-sep">·</span>
+        <span>H. T. Kung</span>
+      </div>
+      <div class="affiliation">Harvard University</div>
+
+      <div class="hero-actions">
+        <a class="button primary" id="paperButton" href="#" aria-disabled="true">Paper</a>
+        <a class="button" id="codeButton" href="https://github.com/louisYen/ReRound" target="_blank" rel="noreferrer">Code</a>
+        <a class="button" href="#animation">Animation</a>
+        <a class="button" href="#citation">BibTeX</a>
       </div>
 
-      <div class="decision-card reveal" aria-label="Interactive midpoint rounding illustration">
-        <div class="decision-head">
+      <div class="midpoint-card" aria-label="A compact illustration of midpoint ambiguity">
+        <div class="midpoint-label">MIDPOINT AMBIGUITY</div>
+        <div class="midpoint-scale">
+          <span class="level left">1</span>
+          <span class="scale-line"></span>
+          <span class="midpoint-tick"></span>
+          <span class="midpoint-text">1.5</span>
+          <span class="level right">2</span>
+          <span class="weight-dot fp" title="quantization-scaled weight 1.48"></span>
+          <span class="weight-dot rec" title="reconstructed value 1.76"></span>
+        </div>
+        <div class="decision-grid">
           <div>
-            <span class="mini-label">THE DECISION</span>
-            <h2>Near the midpoint, which way should a weight round?</h2>
+            <span class="decision-name">Round-to-nearest</span>
+            <strong><span class="orange">1.48</span> → 1</strong>
           </div>
-          <div class="decision-toggle" role="group" aria-label="Rounding mode">
-            <button type="button" class="mode-button active" data-mode="rtn">RTN</button>
-            <button type="button" class="mode-button" data-mode="reround">ReRound</button>
-          </div>
-        </div>
-
-        <div class="numberline-wrap">
-          <div class="numberline-labels" aria-hidden="true">
-            <span>Floor <b>1</b></span><span>Midpoint <b>1.5</b></span><span>Ceiling <b>2</b></span>
-          </div>
-          <div class="numberline">
-            <div class="ambiguous-band"></div>
-            <div class="tick tick-left"></div><div class="tick tick-mid"></div><div class="tick tick-right"></div>
-            <div class="weight-dot original" title="Original quantization-scaled weight: 1.48">
-              <span>1.48</span>
-            </div>
-            <div class="weight-dot reconstructed" title="Reconstructed quantization-scaled weight: 1.76">
-              <span>1.76</span>
-            </div>
+          <div>
+            <span class="decision-name">ReRound guidance</span>
+            <strong><span class="orange">1.48</span> + <span class="pink">1.76</span> → 2</strong>
           </div>
         </div>
-
-        <div class="decision-readout">
-          <div class="readout-copy">
-            <span class="mini-label" id="readout-kicker">ROUND-TO-NEAREST</span>
-            <p id="readout-text">1.48 is slightly closer to the floor, so RTN rounds down.</p>
-          </div>
-          <div class="decision-output" id="decision-output">
-            <span class="output-arrow">→</span><strong id="decision-value">1</strong>
-          </div>
-        </div>
-        <p class="decision-note">Same quantization grid. ReRound revisits only the ambiguous decision.</p>
       </div>
     </section>
 
-    <section class="signal-strip shell reveal" aria-label="ReRound highlights">
-      <article><span class="signal-value">0</span><span class="signal-label">calibration samples</span></article>
-      <article><span class="signal-value">≤1%</span><span class="signal-label">RTN assignments revised</span></article>
-      <article><span class="signal-value">8 / 8</span><span class="signal-label">LLMs with positive W3 &amp; W4 gains</span></article>
-      <article><span class="signal-value">0</span><span class="signal-label">extra low-bit inference overhead</span></article>
-    </section>
-
-    <section class="section shell" id="intuition">
-      <div class="section-heading reveal">
-        <span class="section-index">01 · INTUITION</span>
-        <h2>The hard part is not quantization everywhere.<br />It is the decision <em>at the midpoint.</em></h2>
-        <p>When a weight is clearly closer to one level, ordinary round-to-nearest is confident. ReRound focuses on weights whose floor-or-ceiling choice is ambiguous.</p>
-      </div>
-
-      <div class="story-grid">
-        <article class="story-card reveal">
-          <span class="story-number">01</span>
-          <div class="story-icon clear-icon"><i></i></div>
-          <h3>Keep the obvious decisions</h3>
-          <p>Weights far from the midpoint stay with conventional RTN.</p>
-        </article>
-        <article class="story-card reveal">
-          <span class="story-number">02</span>
-          <div class="story-icon midpoint-icon"><i></i><b></b></div>
-          <h3>Find midpoint ambiguity</h3>
-          <p>Near the midpoint, rounding up and down become nearly indistinguishable by local distance alone.</p>
-        </article>
-        <article class="story-card accent-card reveal">
-          <span class="story-number">03</span>
-          <div class="story-icon guidance-icon"><i></i><b></b></div>
-          <h3>Use reconstruction as guidance</h3>
-          <p>A learned diffusion prior provides a second signal for the uncertain rounding direction.</p>
-        </article>
-      </div>
-
-      <figure class="paper-figure reveal">
-        <div class="figure-chrome">
-          <span>ReRound in one figure</span>
-          <span class="figure-chip">MIDPOINT → PRIOR → DECISION</span>
-        </div>
-        <img src="assets/teaser.svg" alt="ReRound teaser showing midpoint ambiguity and diffusion-prior guidance." loading="lazy" />
-      </figure>
-    </section>
-
-    <section class="section animation-section" id="animation">
-      <div class="shell animation-shell">
-        <div class="section-heading light reveal">
-          <span class="section-index">02 · ANIMATION</span>
-          <h2>Watch the rounding decision unfold.</h2>
-          <p>The animation walks from conventional rounding to diffusion-guided ReRound, one decision at a time.</p>
-        </div>
-
-        <div class="video-frame reveal">
-          <video id="reround-video" controls playsinline preload="metadata" poster="assets/animation-poster.svg">
-            <source id="animation-source" src="assets/reround-animation.mp4" type="video/mp4" />
-          </video>
-          <div class="video-placeholder" id="video-placeholder" hidden>
-            <img src="assets/animation-poster.svg" alt="ReRound animation placeholder" />
-            <div>
-              <strong>Animation slot is ready.</strong>
-              <span>Add <code>docs/assets/reround-animation.mp4</code> to the repository.</span>
-            </div>
-          </div>
-        </div>
-        <p class="playback-note reveal">Tip: use the player menu to change playback speed.</p>
+    <!-- TL;DR -->
+    <section class="section tldr-section">
+      <div class="shell narrow">
+        <div class="section-kicker">TL;DR</div>
+        <h2>Use the pretrained model itself to guide the uncertain rounding decisions.</h2>
+        <p class="lead">
+          Conventional rounding makes each decision from a weight's local distance to adjacent quantization levels.
+          <strong>ReRound uses a learned diffusion prior over pretrained weight matrices to provide additional guidance when that rounding decision is ambiguous.</strong>
+        </p>
+        <p class="lead secondary">
+          The result is calibration-free low-bit quantization that revisits only selected rounding assignments while keeping the standard quantized representation at inference.
+        </p>
       </div>
     </section>
 
-    <section class="section shell" id="results">
-      <div class="section-heading reveal">
-        <span class="section-index">03 · RESULTS</span>
-        <h2>Small rounding changes.<br />Consistent gains across models.</h2>
-        <p>ReRound keeps the quantization setup fixed and changes only selected rounding assignments.</p>
-      </div>
-
-      <div class="result-callouts">
-        <article class="result-card blue reveal">
-          <span class="result-tag">W4</span>
-          <strong>+1.3</strong><span class="unit"> pts</span>
-          <p>up to the largest W4 gain over matched group-wise RTN in the eight-model comparison.</p>
-        </article>
-        <article class="result-card coral reveal">
-          <span class="result-tag">W3</span>
-          <strong>+1.6</strong><span class="unit"> pts</span>
-          <p>up to the largest W3 gain over matched group-wise RTN in the eight-model comparison.</p>
-        </article>
-        <article class="result-card ink reveal">
-          <span class="result-tag">DEPLOYMENT</span>
-          <strong>Same</strong>
-          <p>low-bit representation and inference procedure after the offline ReRound stage.</p>
-        </article>
-      </div>
-
-      <figure class="paper-figure gains-figure reveal">
-        <div class="figure-chrome">
-          <span>Gain over matched group-wise RTN</span>
-          <span class="figure-chip">8 LLMs · W4 / W3</span>
-        </div>
-        <img src="assets/gains.svg" alt="Average-accuracy gains of ReRound over group-wise RTN across eight language models." loading="lazy" />
-      </figure>
-    </section>
-
-    <section class="section method-section" id="method">
+    <!-- INTUITION -->
+    <section class="section" id="intuition">
       <div class="shell">
-        <div class="section-heading reveal">
-          <span class="section-index">04 · METHOD</span>
-          <h2>Learn a prior. Reconstruct. Re-round.</h2>
-          <p>The project page keeps the method at the level needed to understand the idea; the paper contains the full formulation and analysis.</p>
+        <div class="section-kicker">01 · INTUITION</div>
+        <div class="section-heading-row">
+          <div>
+            <h2>Rounding is like choosing a path.</h2>
+            <p class="section-intro">A local choice can look obvious in isolation. The wider landscape can provide information that changes the decision.</p>
+          </div>
         </div>
 
-        <div class="method-flow reveal">
-          <article>
-            <span class="step">1</span>
-            <div class="matrix-icon learn-matrix" aria-hidden="true"></div>
-            <h3>Learn from weight patches</h3>
-            <p>Train a conditional diffusion prior using the pretrained model's own weight matrices and low-bit observations.</p>
-          </article>
-          <div class="flow-arrow" aria-hidden="true">→</div>
-          <article>
-            <span class="step">2</span>
-            <div class="matrix-icon reconstruct-matrix" aria-hidden="true"></div>
-            <h3>Reconstruct continuous weights</h3>
-            <p>Use the learned prior to recover a continuous weight estimate from the low-bit condition.</p>
-          </article>
-          <div class="flow-arrow" aria-hidden="true">→</div>
-          <article>
-            <span class="step">3</span>
-            <div class="round-icon" aria-hidden="true"><i></i><b></b></div>
-            <h3>Resolve ambiguous rounding</h3>
-            <p>Use reconstruction where the decision is uncertain, then select among candidates without calibration data.</p>
-          </article>
+        <div class="story-card">
+          <div class="story-stage">
+            <img id="storyImage" src="assets/Rounding_Path.png" alt="Rounding path analogy, step 1" />
+            <div class="story-missing" id="storyMissing" hidden>
+              Add <code>Rounding_Path.png</code>, <code>Local_not_Ideal.png</code>, and <code>Prior_Knowledge.png</code> to <code>docs/assets/</code>.
+            </div>
+          </div>
+
+          <div class="story-copy">
+            <div class="story-meta">
+              <span id="storyStep">STEP 1 OF 3</span>
+              <span id="storyTitle">Local distance suggests an obvious choice.</span>
+            </div>
+            <p id="storyCaption">A slightly shorter path naturally looks like the easier choice.</p>
+          </div>
+
+          <div class="story-controls" aria-label="Path analogy controls">
+            <button class="icon-button" id="storyPrev" type="button" aria-label="Previous step">←</button>
+            <div class="story-dots" role="tablist" aria-label="Story steps">
+              <button class="story-dot active" type="button" data-step="0" aria-label="Show step 1"></button>
+              <button class="story-dot" type="button" data-step="1" aria-label="Show step 2"></button>
+              <button class="story-dot" type="button" data-step="2" aria-label="Show step 3"></button>
+            </div>
+            <button class="icon-button" id="storyNext" type="button" aria-label="Next step">→</button>
+            <button class="play-button" id="storyPlay" type="button"><span class="play-symbol">▶</span> Play story</button>
+          </div>
         </div>
 
-        <div class="practical-grid">
-          <article class="practical-card reveal"><span>OFFLINE</span><h3>Before deployment</h3><p>Training, reconstruction, and candidate selection happen before low-bit inference.</p></article>
-          <article class="practical-card reveal"><span>CALIBRATION-FREE</span><h3>No calibration text</h3><p>The rounding pipeline uses pretrained model weights rather than activation or text calibration data.</p></article>
-          <article class="practical-card reveal"><span>DROP-IN</span><h3>Fixed quantization grid</h3><p>ReRound can keep scales and zero-points fixed and refine the final integer assignments.</p></article>
+        <div class="analogy-bridge">
+          <div>
+            <span class="bridge-label">PATH ANALOGY</span>
+            <strong>Local path length</strong>
+            <span>→</span>
+            <strong>Wider landscape</strong>
+          </div>
+          <div class="bridge-arrow">⇣</div>
+          <div>
+            <span class="bridge-label">QUANTIZATION</span>
+            <strong>Distance to adjacent levels</strong>
+            <span>→</span>
+            <strong>Learned weight prior</strong>
+          </div>
         </div>
       </div>
     </section>
 
+    <!-- ANIMATION -->
+    <section class="section animation-section" id="animation">
+      <div class="shell">
+        <div class="section-kicker light">02 · ANIMATION</div>
+        <div class="animation-heading">
+          <div>
+            <h2>See ReRound step by step.</h2>
+            <p>From conventional nearest rounding to diffusion-guided resolution of midpoint ambiguity.</p>
+          </div>
+          <a class="text-link light-link" id="animationExternal" href="#" target="_blank" rel="noreferrer">Open video ↗</a>
+        </div>
+        <div class="video-frame">
+          <video id="reroundVideo" controls playsinline preload="metadata">
+            Your browser does not support HTML5 video.
+          </video>
+        </div>
+      </div>
+    </section>
+
+    <!-- METHOD -->
+    <section class="section" id="method">
+      <div class="shell">
+        <div class="section-kicker">03 · METHOD</div>
+        <h2>Learn. Reconstruct. Re-round.</h2>
+        <p class="section-intro method-intro">The project page keeps the method intentionally compact. The paper contains the full formulation and analysis.</p>
+
+        <div class="method-strip">
+          <article class="method-item">
+            <span class="method-number">1</span>
+            <h3>Learn a prior</h3>
+            <p>Learn a conditional diffusion prior from full-precision weight patches and their low-bit observations.</p>
+          </article>
+          <div class="method-arrow" aria-hidden="true">→</div>
+          <article class="method-item">
+            <span class="method-number">2</span>
+            <h3>Reconstruct</h3>
+            <p>Recover a continuous weight estimate conditioned on the low-bit weights.</p>
+          </article>
+          <div class="method-arrow" aria-hidden="true">→</div>
+          <article class="method-item">
+            <span class="method-number">3</span>
+            <h3>Re-round</h3>
+            <p>Use the reconstruction to revisit uncertain rounding decisions while keeping conventional rounding as the default.</p>
+          </article>
+        </div>
+
+        <figure class="paper-figure teaser-figure">
+          <img src="assets/reround_teaser.png" alt="ReRound method teaser showing midpoint ambiguity and diffusion-prior guidance" />
+          <figcaption>ReRound resolves midpoint ambiguity with guidance from reconstructed weights.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section class="section results-section" id="results">
+      <div class="shell">
+        <div class="section-kicker">04 · RESULTS</div>
+        <h2>Small rounding changes. Consistent gains across models.</h2>
+        <p class="section-intro">ReRound keeps the quantization setup fixed and changes selected rounding assignments.</p>
+
+        <div class="result-cards">
+          <article class="result-card blue-card">
+            <span class="result-tag">W4</span>
+            <div class="result-number">+1.3<span> pts</span></div>
+            <p>Largest W4 gain over matched group-wise RTN in the eight-model comparison.</p>
+          </article>
+          <article class="result-card red-card">
+            <span class="result-tag">W3</span>
+            <div class="result-number">+1.6<span> pts</span></div>
+            <p>Largest W3 gain over matched group-wise RTN in the eight-model comparison.</p>
+          </article>
+        </div>
+
+        <figure class="paper-figure results-figure">
+          <img src="assets/results_across_models.png" alt="ReRound gains over matched group-wise RTN across eight language models" />
+          <figcaption>Gain over matched group-wise RTN across the evaluated LLMs.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- CITATION -->
     <section class="section citation-section" id="citation">
-      <div class="shell citation-grid">
-        <div class="section-heading reveal">
-          <span class="section-index">05 · CITATION</span>
-          <h2>Cite ReRound.</h2>
-          <p>The arXiv identifier in this block updates automatically after you fill it in <code>site.config.js</code>.</p>
+      <div class="shell narrow">
+        <div class="section-kicker">05 · CITATION</div>
+        <div class="citation-heading">
+          <h2>BibTeX</h2>
+          <button class="copy-button" id="copyBibtex" type="button">Copy</button>
         </div>
-        <div class="bib-card reveal">
-          <button class="copy-button" id="copy-bib" type="button">Copy BibTeX</button>
-          <pre><code id="bibtex"></code></pre>
-        </div>
+        <pre class="bibtex"><code id="bibtexCode">@article{hsieh2026reround,
+  author       = {He-Yen Hsieh and
+                  H. T. Kung},
+  title        = {ReRound: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization},
+  journal      = {arXiv preprint arXiv:XXXX.XXXXX},
+  year         = {2026}
+}</code></pre>
       </div>
     </section>
   </main>
 
-  <footer>
+  <footer class="footer">
     <div class="shell footer-inner">
-      <a class="brand footer-brand" href="#top"><span class="brand-mark"><span class="brand-line"></span><span class="brand-dot dot-a"></span><span class="brand-dot dot-b"></span></span><span>ReRound</span></a>
-      <p>He-Yen Hsieh · H. T. Kung · Harvard University</p>
-      <a id="footer-code-link" href="https://github.com/louisYen/ReRound" target="_blank" rel="noreferrer">GitHub ↗</a>
+      <span>ReRound</span>
+      <div>
+        <a id="footerPaper" href="#">Paper</a>
+        <a id="footerCode" href="https://github.com/louisYen/ReRound" target="_blank" rel="noreferrer">Code</a>
+        <a href="#animation">Animation</a>
+        <a href="#citation">BibTeX</a>
+      </div>
     </div>
   </footer>
 

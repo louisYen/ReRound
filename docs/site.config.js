@@ -1,11 +1,6 @@
 window.REROUND_SITE = {
-  // Fill these two fields once the public arXiv identifier is available.
   paperUrl: "",
-  arxivId: "",
-
+  arxivId: "XXXX.XXXXX",
   codeUrl: "https://github.com/louisYen/ReRound",
-
-  // Put your MP4 at docs/assets/reround-animation.mp4.
-  // If the file is absent, the page shows a polished placeholder instead.
-  animationUrl: "assets/reround-animation.mp4"
+  animationUrl: "https://github.com/user-attachments/assets/e2be1e0e-6764-4d43-95ca-13a59c8049c3"
 };
