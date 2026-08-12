@@ -16,12 +16,14 @@
 </p>
 
 <p align="center">
-  <a href="https://arxiv.org/abs/XXXX.XXXXX">
-    <img src="https://img.shields.io/badge/Paper-arXiv-B31B1B" height="21" alt="Paper">
+  <a href="https://arxiv.org/pdf/2608.11045">
+    <img
+      src="https://img.shields.io/badge/Paper-arXiv-B31B1B?logo=arxiv&logoColor=white"
+      height="21"
+      alt="Paper">
   </a>
-  <a href="https://louisyen.github.io/ReRound/">
-    <img src="https://img.shields.io/badge/Project-Page-4C6FFF" height="21" alt="Project Page">
-  </a>
+  
+  <img src="https://img.shields.io/badge/Project-Page-4C6FFF?logo=readthedocs&logoColor=white">
   <!-- <a href="https://www.apache.org/licenses/LICENSE-2.0">
     <img src="https://img.shields.io/badge/License-Apache_2.0-007EC6" height="21" alt="License">
   </a> -->
@@ -319,7 +321,7 @@ Please consider citing our paper if you find ReRound useful:
 @article{HsiehK26,
   title   = {ReRound: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization},
   author  = {He-Yen Hsieh and H. T. Kung},
-  journal = {arXiv preprint arXiv:},
+  journal = {arXiv preprint arXiv:2608.11045},
   year    = {2026}
 }
 ```
