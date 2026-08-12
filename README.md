@@ -22,8 +22,10 @@
       height="21"
       alt="Paper">
   </a>
+  <a href="https://louisyen.github.io/ReRound/">
+    <img src="https://img.shields.io/badge/Project-Page-4C6FFF?logo=readthedocs&logoColor=white">
+  </a>
   
-  <img src="https://img.shields.io/badge/Project-Page-4C6FFF?logo=readthedocs&logoColor=white">
   <!-- <a href="https://www.apache.org/licenses/LICENSE-2.0">
     <img src="https://img.shields.io/badge/License-Apache_2.0-007EC6" height="21" alt="License">
   </a> -->
