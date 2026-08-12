@@ -19,9 +19,12 @@
   <a href="https://arxiv.org/abs/XXXX.XXXXX">
     <img src="https://img.shields.io/badge/Paper-arXiv-B31B1B" height="21" alt="Paper">
   </a>
-  <a href="https://www.apache.org/licenses/LICENSE-2.0">
-    <img src="https://img.shields.io/badge/License-Apache_2.0-007EC6" height="21" alt="License">
+  <a href="https://louisyen.github.io/ReRound/">
+    <img src="https://img.shields.io/badge/Project-Page-4C6FFF" height="21" alt="Project Page">
   </a>
+  <!-- <a href="https://www.apache.org/licenses/LICENSE-2.0">
+    <img src="https://img.shields.io/badge/License-Apache_2.0-007EC6" height="21" alt="License">
+  </a> -->
   <a href="https://www.python.org/downloads/">
     <img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" height="21" alt="Python">
   </a>
