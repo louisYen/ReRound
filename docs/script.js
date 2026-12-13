@@ -23,10 +23,9 @@
   // BibTeX
   const bibtexCode = document.getElementById('bibtexCode');
   const copyButton = document.getElementById('copyBibtex');
-  const arxivId = (config.arxivId || '').trim();
-  const journal = arxivId ? `arXiv preprint arXiv:${arxivId}` : 'arXiv preprint arXiv:';
+  
   if (bibtexCode) {
-    bibtexCode.textContent = `@article{HsiehK26,\n  title   = {ReRound: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free LLM Quantization},\n  author  = {He-Yen Hsieh and H. T. Kung},\n  journal = {${journal}},\n  year    = {2026}\n}`;
+    bibtexCode.textContent = config.bibtex || '';
   }
   copyButton?.addEventListener('click', async () => {
     try {
