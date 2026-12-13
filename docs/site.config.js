@@ -5,7 +5,7 @@ window.REROUND_SITE = {
 
   venue: "AAAI 2027",
 
-  bibtex: `@inproceedings{hsieh2027reround,
+  bibtex: `@inproceedings{HsiehK27,
   title     = {{ReRound}: Reconstructive Rounding to Resolve Midpoint Ambiguity in Calibration-Free {LLM} Quantization},
   author    = {Hsieh, He-Yen and Kung, H. T.},
   booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
